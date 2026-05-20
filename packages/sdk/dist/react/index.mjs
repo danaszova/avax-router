@@ -1,5 +1,5 @@
 // src/react/hooks/useQuote.ts
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 
 // src/types.ts
 var API_ENDPOINTS = {
@@ -14,12 +14,8 @@ var AvaxRouter = class {
     this.apiUrl = config.apiUrl || API_ENDPOINTS.mainnet;
     this.partnerId = config.partnerId;
     this.partnerFeeBps = config.partnerFeeBps;
-    this.partnerAddress = config.partnerAddress;
     if (this.partnerFeeBps && this.partnerFeeBps > 50) {
       throw new Error("Partner fee cannot exceed 50 basis points (0.50%)");
-    }
-    if (this.partnerFeeBps && !this.partnerAddress) {
-      throw new Error("Partner address required when partner fee is set");
     }
   }
   /**
@@ -34,7 +30,7 @@ var AvaxRouter = class {
     if (this.partnerId) {
       queryParams.append("partnerId", this.partnerId);
     }
-    const response = await fetch(`${this.apiUrl}/quote?${queryParams}`);
+    const response = await fetch(`${this.apiUrl}/quote/best?${queryParams}`);
     if (!response.ok) {
       const error = await response.json().catch(() => ({ message: "Unknown error" }));
       throw new Error(error.message || `API error: ${response.status}`);
@@ -79,8 +75,8 @@ var AvaxRouter = class {
       slippagePercent: params.slippagePercent ?? 0.5,
       recipient: params.recipient
     };
-    if (this.partnerAddress && this.partnerFeeBps) {
-      body.partner = this.partnerAddress;
+    if (this.partnerId && this.partnerFeeBps !== void 0) {
+      body.partnerId = this.partnerId;
       body.partnerFeeBps = this.partnerFeeBps;
     }
     const response = await fetch(`${this.apiUrl}/swap/prepare`, {
@@ -164,7 +160,7 @@ function useQuote(options) {
   const [quote, setQuote] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const client = new AvaxRouter(config);
+  const client = useMemo(() => new AvaxRouter(config), [config?.apiUrl, config?.partnerId, config?.partnerFeeBps]);
   const fetchQuote = useCallback(async () => {
     if (!quoteParams.tokenIn || !quoteParams.tokenOut || !quoteParams.amountIn) {
       return;
@@ -179,7 +175,7 @@ function useQuote(options) {
     } finally {
       setLoading(false);
     }
-  }, [quoteParams.tokenIn, quoteParams.tokenOut, quoteParams.amountIn, config]);
+  }, [quoteParams.tokenIn, quoteParams.tokenOut, quoteParams.amountIn, client]);
   useEffect(() => {
     if (autoFetch) {
       fetchQuote();
@@ -199,13 +195,13 @@ function useQuote(options) {
 }
 
 // src/react/hooks/useSwap.ts
-import { useState as useState2, useCallback as useCallback2 } from "react";
+import { useState as useState2, useCallback as useCallback2, useMemo as useMemo2 } from "react";
 function useSwap(options = {}) {
   const { config } = options;
   const [txHash, setTxHash] = useState2(null);
   const [loading, setLoading] = useState2(false);
   const [error, setError] = useState2(null);
-  const client = new AvaxRouter(config);
+  const client = useMemo2(() => new AvaxRouter(config), [config?.apiUrl, config?.partnerId, config?.partnerFeeBps]);
   const swap = useCallback2(async (params, signer) => {
     setLoading(true);
     setError(null);
@@ -221,7 +217,7 @@ function useSwap(options = {}) {
     } finally {
       setLoading(false);
     }
-  }, [config]);
+  }, [client]);
   const reset = useCallback2(() => {
     setTxHash(null);
     setLoading(false);

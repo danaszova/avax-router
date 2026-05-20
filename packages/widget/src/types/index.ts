@@ -31,7 +31,7 @@ export interface SingleQuote {
 }
 
 export interface WidgetConfig {
-  theme?: 'light' | 'dark' | 'auto';
+  theme?: 'light' | 'dark';
   primaryColor?: string;
   borderRadius?: 'sm' | 'md' | 'lg' | 'full';
   width?: 'compact' | 'default' | 'wide';
@@ -41,12 +41,8 @@ export interface WidgetConfig {
   slippage?: number;
   hideRouteInfo?: boolean;
   hideSettings?: boolean;
-  /** @deprecated Use partnerAddress instead */
+  /** Partner ID for fee sharing (configured on-chain in PartnerRegistry) */
   partnerId?: string;
-  /** Partner wallet address to receive fees (0.25% of swaps) */
-  partnerAddress?: string;
-  /** Partner fee in basis points (default: 25 = 0.25%, max: 50 = 0.50%) */
-  partnerFeeBps?: number;
   apiUrl?: string;
   onSwapStart?: (quote: Quote) => void;
   onSwapSuccess?: (receipt: any) => void;

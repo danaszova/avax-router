@@ -250,8 +250,7 @@ const App = () => (
   <DexRouterWidget
     theme="dark"
     primaryColor="#E8141A"
-    partnerFeeBps={25} // Earn 0.25%
-    partnerAddress="0xYourWallet..."
+    partnerId="your-partner-id" // Earn 0.25%
     onSwapSuccess={(tx) => alert('Swapped!')}
   />
 );`}</code>
@@ -297,21 +296,21 @@ const App = () => (
                                     <pre>
                                         <code>{`import { useQuote, useSwap } from '@danaszova/avax-router-sdk/react';
 
-const CustomSwapUI = () => {
+const CustomSwapUI = ({ signer }) => {
   // 1. Get the best route
-  const { quote, isLoading } = useQuote({
+  const { quote, loading } = useQuote({
     tokenIn: 'AVAX',
     tokenOut: 'USDC',
     amountIn: '1.5'
   });
 
   // 2. Execute the swap
-  const { swap, isSwapping } = useSwap({
-    onSuccess: (txHash) => console.log('Done!', txHash)
-  });
+  const { swap, loading: isSwapping } = useSwap();
+
+  if (loading) return <div>Finding best price...</div>;
 
   return (
-    <button onClick={() => swap(quote)}>
+    <button onClick={() => quote && swap(quote, signer)}>
       {isSwapping ? 'Swapping...' : 'Swap Now'}
     </button>
   );

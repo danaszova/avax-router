@@ -41,6 +41,9 @@ contract DexRouter is ReentrancyGuard, Ownable {
     // Array of registered DEX names for iteration
     string[] public registeredDexes;
     
+    // Protocol fee accumulation: token => amount
+    mapping(address => uint256) public protocolFeeAccumulated;
+    
     // Partner fee accumulation: partner => token => amount
     mapping(address => mapping(address => uint256)) public partnerAccumulatedFees;
 
@@ -93,6 +96,14 @@ contract DexRouter is ReentrancyGuard, Ownable {
         registeredDexes.push(dexName);
         
         emit AdapterRegistered(dexName, address(adapter));
+    }
+
+    /**
+     * @notice Get all registered DEX names
+     * @return Array of DEX names
+     */
+    function getRegisteredDexes() external view returns (string[] memory) {
+        return registeredDexes;
     }
 
     /**
@@ -201,7 +212,8 @@ contract DexRouter is ReentrancyGuard, Ownable {
             minAmountOut,
             recipient,
             address(0),
-            0
+            0,
+            false
         );
     }
 
@@ -242,7 +254,8 @@ contract DexRouter is ReentrancyGuard, Ownable {
             minAmountOut,
             recipient,
             partner,
-            partnerFeeBps
+            partnerFeeBps,
+            false
         );
     }
 
@@ -272,7 +285,8 @@ contract DexRouter is ReentrancyGuard, Ownable {
             minAmountOut,
             recipient,
             address(0),
-            0
+            0,
+            false
         );
     }
 
@@ -316,7 +330,8 @@ contract DexRouter is ReentrancyGuard, Ownable {
             minAmountOut,
             recipient,
             partner,
-            partnerFeeBps
+            partnerFeeBps,
+            false
         );
     }
 
@@ -330,7 +345,8 @@ contract DexRouter is ReentrancyGuard, Ownable {
         uint256 minAmountOut,
         address recipient,
         address partner,
-        uint256 partnerFeeBps
+        uint256 partnerFeeBps,
+        bool skipTransfer
     ) internal returns (uint256 amountOut) {
         // Validate partner fee
         require(partnerFeeBps <= MAX_PARTNER_FEE_BPS, "Partner fee too high");
@@ -353,10 +369,13 @@ contract DexRouter is ReentrancyGuard, Ownable {
         
         require(expectedOut >= adjustedMinOut, "Slippage too high");
 
-        // Transfer tokens from user
-        IERC20(tokenIn).safeTransferFrom(msg.sender, address(this), amountIn);
+        // Transfer tokens from user (skip if contract already holds tokens, e.g., after AVAX wrap)
+        if (!skipTransfer) {
+            IERC20(tokenIn).safeTransferFrom(msg.sender, address(this), amountIn);
+        }
 
-        // Accumulate partner fee for later withdrawal (gas-efficient)
+        // Accumulate fees for later withdrawal (gas-efficient)
+        protocolFeeAccumulated[tokenIn] += protocolFeeAmount;
         if (partnerFeeAmount > 0 && partner != address(0)) {
             partnerAccumulatedFees[partner][tokenIn] += partnerFeeAmount;
             emit PartnerFeesAccumulated(partner, tokenIn, partnerFeeAmount);
@@ -398,7 +417,8 @@ contract DexRouter is ReentrancyGuard, Ownable {
         uint256 minAmountOut,
         address recipient,
         address partner,
-        uint256 partnerFeeBps
+        uint256 partnerFeeBps,
+        bool skipTransfer
     ) internal returns (uint256 amountOut) {
         require(address(adapters[dexName]) != address(0), "Adapter not found");
         require(partnerFeeBps <= MAX_PARTNER_FEE_BPS, "Partner fee too high");
@@ -416,10 +436,13 @@ contract DexRouter is ReentrancyGuard, Ownable {
             ? minAmountOut - ((minAmountOut * (PROTOCOL_FEE_BPS + partnerFeeBps)) / BPS_DENOMINATOR)
             : 0;
         
-        // Transfer tokens from user
-        IERC20(tokenIn).safeTransferFrom(msg.sender, address(this), amountIn);
+        // Transfer tokens from user (skip if contract already holds tokens)
+        if (!skipTransfer) {
+            IERC20(tokenIn).safeTransferFrom(msg.sender, address(this), amountIn);
+        }
 
-        // Accumulate partner fee for later withdrawal (gas-efficient)
+        // Accumulate fees for later withdrawal (gas-efficient)
+        protocolFeeAccumulated[tokenIn] += protocolFeeAmount;
         if (partnerFeeAmount > 0 && partner != address(0)) {
             partnerAccumulatedFees[partner][tokenIn] += partnerFeeAmount;
             emit PartnerFeesAccumulated(partner, tokenIn, partnerFeeAmount);
@@ -485,6 +508,8 @@ contract DexRouter is ReentrancyGuard, Ownable {
         uint256 amount,
         address recipient
     ) external onlyOwner {
+        require(protocolFeeAccumulated[token] >= amount, "Insufficient protocol fees");
+        protocolFeeAccumulated[token] -= amount;
         IERC20(token).safeTransfer(recipient, amount);
         emit ProtocolFeesWithdrawn(token, amount, recipient);
     }
@@ -514,7 +539,8 @@ contract DexRouter is ReentrancyGuard, Ownable {
             minAmountOut,
             recipient,
             address(0),
-            0
+            0,
+            true
         );
     }
 
@@ -556,7 +582,8 @@ contract DexRouter is ReentrancyGuard, Ownable {
             minAmountOut,
             recipient,
             partner,
-            partnerFeeBps
+            partnerFeeBps,
+            true
         );
     }
 
@@ -582,7 +609,8 @@ contract DexRouter is ReentrancyGuard, Ownable {
             minAmountOut,
             address(this),
             address(0),
-            0
+            0,
+            false
         );
         
         // Unwrap WAVAX to AVAX
@@ -628,7 +656,8 @@ contract DexRouter is ReentrancyGuard, Ownable {
             minAmountOut,
             address(this),
             partner,
-            partnerFeeBps
+            partnerFeeBps,
+            false
         );
         
         // Unwrap WAVAX to AVAX

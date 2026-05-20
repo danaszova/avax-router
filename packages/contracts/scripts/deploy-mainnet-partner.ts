@@ -36,8 +36,8 @@ async function main() {
   const balance = await ethers.provider.getBalance(deployer.address);
   console.log("Balance:", ethers.formatEther(balance), "AVAX");
   
-  if (balance < ethers.parseEther("0.1")) {
-    console.error("❌ ERROR: Need at least 0.1 AVAX for deployment");
+  if (balance < ethers.parseEther("0.02")) {
+    console.error("❌ ERROR: Need at least 0.02 AVAX for deployment");
     process.exit(1);
   }
 

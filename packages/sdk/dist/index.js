@@ -31,7 +31,7 @@ module.exports = __toCommonJS(index_exports);
 // src/types.ts
 var AVALANCHE_TOKENS = {
   // Tier 1: Highest liquidity
-  AVAX: "0x0000000000000000000000000000000000000000",
+  AVAX: "0xb31f66aa3c1e785363f0875a1b74e27b85fd66c7",
   WAVAX: "0xb31f66aa3c1e785363f0875a1b74e27b85fd66c7",
   USDC: "0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e",
   USDT: "0x9702230a8ea53601f5cd2dc00fdbc13d4df4a8c7",
@@ -52,7 +52,7 @@ var AVALANCHE_TOKENS = {
   // Tier 3: Moderate liquidity
   COQ: "0x420fca0121dc28039145009570975747295f2329"
 };
-var DEX_ROUTER_ADDRESS = "0x81308B8e4C72E5aA042ADA30f9b29729c5a43098";
+var DEX_ROUTER_ADDRESS = "0x1006f30ABcCf3466B95F4F00F70EdDa2fdD9d30e";
 var API_ENDPOINTS = {
   mainnet: "https://avax-router-api.avaxrouter.workers.dev",
   testnet: "https://api-testnet.avaxrouter.com",
@@ -65,12 +65,8 @@ var AvaxRouter = class {
     this.apiUrl = config.apiUrl || API_ENDPOINTS.mainnet;
     this.partnerId = config.partnerId;
     this.partnerFeeBps = config.partnerFeeBps;
-    this.partnerAddress = config.partnerAddress;
     if (this.partnerFeeBps && this.partnerFeeBps > 50) {
       throw new Error("Partner fee cannot exceed 50 basis points (0.50%)");
-    }
-    if (this.partnerFeeBps && !this.partnerAddress) {
-      throw new Error("Partner address required when partner fee is set");
     }
   }
   /**
@@ -85,7 +81,7 @@ var AvaxRouter = class {
     if (this.partnerId) {
       queryParams.append("partnerId", this.partnerId);
     }
-    const response = await fetch(`${this.apiUrl}/quote?${queryParams}`);
+    const response = await fetch(`${this.apiUrl}/quote/best?${queryParams}`);
     if (!response.ok) {
       const error = await response.json().catch(() => ({ message: "Unknown error" }));
       throw new Error(error.message || `API error: ${response.status}`);
@@ -130,8 +126,8 @@ var AvaxRouter = class {
       slippagePercent: params.slippagePercent ?? 0.5,
       recipient: params.recipient
     };
-    if (this.partnerAddress && this.partnerFeeBps) {
-      body.partner = this.partnerAddress;
+    if (this.partnerId && this.partnerFeeBps !== void 0) {
+      body.partnerId = this.partnerId;
       body.partnerFeeBps = this.partnerFeeBps;
     }
     const response = await fetch(`${this.apiUrl}/swap/prepare`, {

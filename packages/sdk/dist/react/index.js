@@ -41,12 +41,8 @@ var AvaxRouter = class {
     this.apiUrl = config.apiUrl || API_ENDPOINTS.mainnet;
     this.partnerId = config.partnerId;
     this.partnerFeeBps = config.partnerFeeBps;
-    this.partnerAddress = config.partnerAddress;
     if (this.partnerFeeBps && this.partnerFeeBps > 50) {
       throw new Error("Partner fee cannot exceed 50 basis points (0.50%)");
-    }
-    if (this.partnerFeeBps && !this.partnerAddress) {
-      throw new Error("Partner address required when partner fee is set");
     }
   }
   /**
@@ -61,7 +57,7 @@ var AvaxRouter = class {
     if (this.partnerId) {
       queryParams.append("partnerId", this.partnerId);
     }
-    const response = await fetch(`${this.apiUrl}/quote?${queryParams}`);
+    const response = await fetch(`${this.apiUrl}/quote/best?${queryParams}`);
     if (!response.ok) {
       const error = await response.json().catch(() => ({ message: "Unknown error" }));
       throw new Error(error.message || `API error: ${response.status}`);
@@ -106,8 +102,8 @@ var AvaxRouter = class {
       slippagePercent: params.slippagePercent ?? 0.5,
       recipient: params.recipient
     };
-    if (this.partnerAddress && this.partnerFeeBps) {
-      body.partner = this.partnerAddress;
+    if (this.partnerId && this.partnerFeeBps !== void 0) {
+      body.partnerId = this.partnerId;
       body.partnerFeeBps = this.partnerFeeBps;
     }
     const response = await fetch(`${this.apiUrl}/swap/prepare`, {
@@ -191,7 +187,7 @@ function useQuote(options) {
   const [quote, setQuote] = (0, import_react.useState)(null);
   const [loading, setLoading] = (0, import_react.useState)(false);
   const [error, setError] = (0, import_react.useState)(null);
-  const client = new AvaxRouter(config);
+  const client = (0, import_react.useMemo)(() => new AvaxRouter(config), [config?.apiUrl, config?.partnerId, config?.partnerFeeBps]);
   const fetchQuote = (0, import_react.useCallback)(async () => {
     if (!quoteParams.tokenIn || !quoteParams.tokenOut || !quoteParams.amountIn) {
       return;
@@ -206,7 +202,7 @@ function useQuote(options) {
     } finally {
       setLoading(false);
     }
-  }, [quoteParams.tokenIn, quoteParams.tokenOut, quoteParams.amountIn, config]);
+  }, [quoteParams.tokenIn, quoteParams.tokenOut, quoteParams.amountIn, client]);
   (0, import_react.useEffect)(() => {
     if (autoFetch) {
       fetchQuote();
@@ -232,7 +228,7 @@ function useSwap(options = {}) {
   const [txHash, setTxHash] = (0, import_react2.useState)(null);
   const [loading, setLoading] = (0, import_react2.useState)(false);
   const [error, setError] = (0, import_react2.useState)(null);
-  const client = new AvaxRouter(config);
+  const client = (0, import_react2.useMemo)(() => new AvaxRouter(config), [config?.apiUrl, config?.partnerId, config?.partnerFeeBps]);
   const swap = (0, import_react2.useCallback)(async (params, signer) => {
     setLoading(true);
     setError(null);
@@ -248,7 +244,7 @@ function useSwap(options = {}) {
     } finally {
       setLoading(false);
     }
-  }, [config]);
+  }, [client]);
   const reset = (0, import_react2.useCallback)(() => {
     setTxHash(null);
     setLoading(false);

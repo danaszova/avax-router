@@ -4,7 +4,7 @@
  * Execute a token swap
  */
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { AvaxRouter, SwapParams, SwapResult, AvaxRouterConfig } from '../..';
 
 export interface UseSwapOptions {
@@ -32,7 +32,7 @@ export function useSwap(options: UseSwapOptions = {}): UseSwapResult {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
-  const client = new AvaxRouter(config);
+  const client = useMemo(() => new AvaxRouter(config), [config?.apiUrl, config?.partnerId, config?.partnerFeeBps]);
 
   const swap = useCallback(async (params: SwapParams, signer: any): Promise<SwapResult> => {
     setLoading(true);
@@ -50,7 +50,7 @@ export function useSwap(options: UseSwapOptions = {}): UseSwapResult {
     } finally {
       setLoading(false);
     }
-  }, [config]);
+  }, [client]);
 
   const reset = useCallback(() => {
     setTxHash(null);

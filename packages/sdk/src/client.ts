@@ -18,20 +18,15 @@ export class AvaxRouter {
   private apiUrl: string;
   private partnerId?: string;
   private partnerFeeBps?: number;
-  private partnerAddress?: string;
 
   constructor(config: AvaxRouterConfig = {}) {
     this.apiUrl = config.apiUrl || API_ENDPOINTS.mainnet;
     this.partnerId = config.partnerId;
     this.partnerFeeBps = config.partnerFeeBps;
-    this.partnerAddress = config.partnerAddress;
 
     // Validate partner config
     if (this.partnerFeeBps && this.partnerFeeBps > 50) {
       throw new Error('Partner fee cannot exceed 50 basis points (0.50%)');
-    }
-    if (this.partnerFeeBps && !this.partnerAddress) {
-      throw new Error('Partner address required when partner fee is set');
     }
   }
 
@@ -49,7 +44,7 @@ export class AvaxRouter {
       queryParams.append('partnerId', this.partnerId);
     }
 
-    const response = await fetch(`${this.apiUrl}/quote?${queryParams}`);
+    const response = await fetch(`${this.apiUrl}/quote/best?${queryParams}`);
     
     if (!response.ok) {
       const error = await response.json().catch(() => ({ message: 'Unknown error' }));
@@ -108,8 +103,8 @@ export class AvaxRouter {
       recipient: params.recipient,
     };
 
-    if (this.partnerAddress && this.partnerFeeBps) {
-      body.partner = this.partnerAddress;
+    if (this.partnerId && this.partnerFeeBps !== undefined) {
+      body.partnerId = this.partnerId;
       body.partnerFeeBps = this.partnerFeeBps;
     }
 

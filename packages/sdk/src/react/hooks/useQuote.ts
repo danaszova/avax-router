@@ -4,7 +4,7 @@
  * Fetch the best quote for a token swap
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { AvaxRouter, QuoteParams, QuoteResult, AvaxRouterConfig } from '../..';
 
 export interface UseQuoteOptions extends QuoteParams {
@@ -34,7 +34,7 @@ export function useQuote(options: UseQuoteOptions): UseQuoteResult {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
-  const client = new AvaxRouter(config);
+  const client = useMemo(() => new AvaxRouter(config), [config?.apiUrl, config?.partnerId, config?.partnerFeeBps]);
 
   const fetchQuote = useCallback(async () => {
     if (!quoteParams.tokenIn || !quoteParams.tokenOut || !quoteParams.amountIn) {
@@ -52,7 +52,7 @@ export function useQuote(options: UseQuoteOptions): UseQuoteResult {
     } finally {
       setLoading(false);
     }
-  }, [quoteParams.tokenIn, quoteParams.tokenOut, quoteParams.amountIn, config]);
+  }, [quoteParams.tokenIn, quoteParams.tokenOut, quoteParams.amountIn, client]);
 
   useEffect(() => {
     if (autoFetch) {

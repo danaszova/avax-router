@@ -34,9 +34,11 @@ export interface DexRouterInterface extends Interface {
       | "findBestRoute"
       | "getPartnerAccumulatedFees"
       | "getQuote"
+      | "getRegisteredDexes"
       | "owner"
       | "partnerAccumulatedFees"
       | "partnerRegistry"
+      | "protocolFeeAccumulated"
       | "registerAdapter"
       | "registeredDexes"
       | "removeAdapter"
@@ -92,6 +94,10 @@ export interface DexRouterInterface extends Interface {
     functionFragment: "getQuote",
     values: [string, AddressLike, AddressLike, BigNumberish]
   ): string;
+  encodeFunctionData(
+    functionFragment: "getRegisteredDexes",
+    values?: undefined
+  ): string;
   encodeFunctionData(functionFragment: "owner", values?: undefined): string;
   encodeFunctionData(
     functionFragment: "partnerAccumulatedFees",
@@ -100,6 +106,10 @@ export interface DexRouterInterface extends Interface {
   encodeFunctionData(
     functionFragment: "partnerRegistry",
     values?: undefined
+  ): string;
+  encodeFunctionData(
+    functionFragment: "protocolFeeAccumulated",
+    values: [AddressLike]
   ): string;
   encodeFunctionData(
     functionFragment: "registerAdapter",
@@ -220,6 +230,10 @@ export interface DexRouterInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "getQuote", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "getRegisteredDexes",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "owner", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "partnerAccumulatedFees",
@@ -227,6 +241,10 @@ export interface DexRouterInterface extends Interface {
   ): Result;
   decodeFunctionResult(
     functionFragment: "partnerRegistry",
+    data: BytesLike
+  ): Result;
+  decodeFunctionResult(
+    functionFragment: "protocolFeeAccumulated",
     data: BytesLike
   ): Result;
   decodeFunctionResult(
@@ -500,6 +518,8 @@ export interface DexRouter extends BaseContract {
     "view"
   >;
 
+  getRegisteredDexes: TypedContractMethod<[], [string[]], "view">;
+
   owner: TypedContractMethod<[], [string], "view">;
 
   partnerAccumulatedFees: TypedContractMethod<
@@ -509,6 +529,12 @@ export interface DexRouter extends BaseContract {
   >;
 
   partnerRegistry: TypedContractMethod<[], [string], "view">;
+
+  protocolFeeAccumulated: TypedContractMethod<
+    [arg0: AddressLike],
+    [bigint],
+    "view"
+  >;
 
   registerAdapter: TypedContractMethod<
     [dexName: string, adapter: AddressLike],
@@ -688,6 +714,9 @@ export interface DexRouter extends BaseContract {
     "view"
   >;
   getFunction(
+    nameOrSignature: "getRegisteredDexes"
+  ): TypedContractMethod<[], [string[]], "view">;
+  getFunction(
     nameOrSignature: "owner"
   ): TypedContractMethod<[], [string], "view">;
   getFunction(
@@ -700,6 +729,9 @@ export interface DexRouter extends BaseContract {
   getFunction(
     nameOrSignature: "partnerRegistry"
   ): TypedContractMethod<[], [string], "view">;
+  getFunction(
+    nameOrSignature: "protocolFeeAccumulated"
+  ): TypedContractMethod<[arg0: AddressLike], [bigint], "view">;
   getFunction(
     nameOrSignature: "registerAdapter"
   ): TypedContractMethod<

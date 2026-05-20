@@ -1,0 +1,11 @@
+{
+  "network": "avalanche",
+  "chainId": 43114,
+  "partnerRegistry": "0xED9F6766c9288cc9c03460065662824E4AFC3e0D",
+  "dexRouter": "0x1006f30ABcCf3466B95F4F00F70EdDa2fdD9d30e",
+  "traderJoeV1Adapter": "0x3FCB7B726E6fed9C5ba7B9f9Df0f819BA12e44eD",
+  "owner": "0xB615Cd848630BaCdBb9051f975b8e1450CF58E0B",
+  "defaultPartner": "owner",
+  "defaultPartnerAddress": "0xB615Cd848630BaCdBb9051f975b8e1450CF58E0B",
+  "deployedAt": "2026-04-17T05:55:09.779Z"
+}

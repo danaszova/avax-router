@@ -1,10 +1,11 @@
 import { expect } from "chai";
 import { ethers } from "hardhat";
-import { DexRouter, MockERC20, MockDexAdapter } from "../typechain-types";
+import { DexRouter, MockERC20, MockDexAdapter, PartnerRegistry } from "../typechain-types";
 import { SignerWithAddress } from "@nomicfoundation/hardhat-ethers/signers";
 
 describe("DexRouter", function () {
     let dexRouter: DexRouter;
+    let partnerRegistry: PartnerRegistry;
     let mockTokenA: MockERC20;
     let mockTokenB: MockERC20;
     let adapter1: MockDexAdapter;
@@ -13,7 +14,7 @@ describe("DexRouter", function () {
     let user: SignerWithAddress;
     let otherAccount: SignerWithAddress;
 
-    const FEE_BPS = 5;
+    const PROTOCOL_FEE_BPS = 5;
     const BPS_DENOMINATOR = 10000;
 
     beforeEach(async function () {
@@ -29,9 +30,13 @@ describe("DexRouter", function () {
         adapter1 = await MockDexAdapterFactory.deploy();
         adapter2 = await MockDexAdapterFactory.deploy();
 
-        // Deploy DexRouter
+        // Deploy PartnerRegistry
+        const PartnerRegistryFactory = await ethers.getContractFactory("PartnerRegistry");
+        partnerRegistry = await PartnerRegistryFactory.deploy();
+
+        // Deploy DexRouter with PartnerRegistry
         const DexRouterFactory = await ethers.getContractFactory("DexRouter");
-        dexRouter = await DexRouterFactory.deploy(); // Owner is set to msg.sender by default
+        dexRouter = await DexRouterFactory.deploy(await partnerRegistry.getAddress());
 
         // Mint tokens to user
         await mockTokenA.mint(user.address, ethers.parseEther("1000"));
@@ -77,15 +82,13 @@ describe("DexRouter", function () {
             await dexRouter.registerAdapter("DEX1", await adapter1.getAddress());
         });
 
-        it("Should verify 0.05% fee rate", async function () {
-            expect(await dexRouter.FEE_BPS()).to.equal(5);
+        it("Should verify 0.05% protocol fee rate", async function () {
+            expect(await dexRouter.PROTOCOL_FEE_BPS()).to.equal(PROTOCOL_FEE_BPS);
         });
 
-        it("Should accumulate fees ensuring router balance increases", async function () {
-            // User approves router
+        it("Should accumulate protocol fees in mapping", async function () {
             await mockTokenA.connect(user).approve(await dexRouter.getAddress(), amountIn);
 
-            // Execute swap
             await dexRouter.connect(user).swapOnDex(
                 "DEX1",
                 await mockTokenA.getAddress(),
@@ -95,15 +98,11 @@ describe("DexRouter", function () {
                 user.address
             );
 
-            // Calculate expected fee
-            const fee = (amountIn * BigInt(FEE_BPS)) / BigInt(BPS_DENOMINATOR);
-
-            // Router should hold the fee
-            expect(await mockTokenA.balanceOf(await dexRouter.getAddress())).to.equal(fee);
+            const fee = (amountIn * BigInt(PROTOCOL_FEE_BPS)) / BigInt(BPS_DENOMINATOR);
+            expect(await dexRouter.protocolFeeAccumulated(await mockTokenA.getAddress())).to.equal(fee);
         });
 
-        it("Should allow owner to withdraw fees", async function () {
-            // Accumulate some fees first
+        it("Should allow owner to withdraw protocol fees", async function () {
             await mockTokenA.connect(user).approve(await dexRouter.getAddress(), amountIn);
             await dexRouter.connect(user).swapOnDex(
                 "DEX1",
@@ -114,17 +113,18 @@ describe("DexRouter", function () {
                 user.address
             );
 
-            const fee = (amountIn * BigInt(FEE_BPS)) / BigInt(BPS_DENOMINATOR);
+            const fee = (amountIn * BigInt(PROTOCOL_FEE_BPS)) / BigInt(BPS_DENOMINATOR);
             const initialOwnerBalance = await mockTokenA.balanceOf(owner.address);
 
-            await dexRouter.withdrawFees(await mockTokenA.getAddress(), fee, owner.address);
+            await dexRouter.withdrawProtocolFees(await mockTokenA.getAddress(), fee, owner.address);
 
             expect(await mockTokenA.balanceOf(owner.address)).to.equal(initialOwnerBalance + fee);
+            expect(await dexRouter.protocolFeeAccumulated(await mockTokenA.getAddress())).to.equal(0);
         });
 
-        it("Should prevent non-owner from withdrawing fees", async function () {
+        it("Should prevent non-owner from withdrawing protocol fees", async function () {
             await expect(
-                dexRouter.connect(otherAccount).withdrawFees(await mockTokenA.getAddress(), 100, otherAccount.address)
+                dexRouter.connect(otherAccount).withdrawProtocolFees(await mockTokenA.getAddress(), 100, otherAccount.address)
             ).to.be.revertedWithCustomError(dexRouter, "OwnableUnauthorizedAccount");
         });
     });
@@ -149,13 +149,23 @@ describe("DexRouter", function () {
                 user.address
             );
 
-            const fee = (amountIn * BigInt(FEE_BPS)) / BigInt(BPS_DENOMINATOR);
+            const fee = (amountIn * BigInt(PROTOCOL_FEE_BPS)) / BigInt(BPS_DENOMINATOR);
             const amountAfterFee = amountIn - fee;
             const expectedOut = (amountAfterFee * BigInt(await adapter1.rate())) / BigInt(1e18); // 1:1 rate in mock
 
             await expect(tx)
                 .to.emit(dexRouter, "SwapExecuted")
-                .withArgs(user.address, await mockTokenA.getAddress(), await mockTokenB.getAddress(), amountIn, expectedOut, "DEX1", fee);
+                .withArgs(
+                    user.address,
+                    await mockTokenA.getAddress(),
+                    await mockTokenB.getAddress(),
+                    amountIn,
+                    expectedOut,
+                    "DEX1",
+                    fee,
+                    0,
+                    ethers.ZeroAddress
+                );
 
             expect(await mockTokenB.balanceOf(user.address)).to.equal(expectedOut);
         });
@@ -174,14 +184,24 @@ describe("DexRouter", function () {
                 user.address
             );
 
-            const fee = (amountIn * BigInt(FEE_BPS)) / BigInt(BPS_DENOMINATOR);
+            const fee = (amountIn * BigInt(PROTOCOL_FEE_BPS)) / BigInt(BPS_DENOMINATOR);
             const amountAfterFee = amountIn - fee;
             // Should choose DEX2
             const expectedOut = (amountAfterFee * BigInt(11)) / BigInt(10);
 
             await expect(tx)
                 .to.emit(dexRouter, "SwapExecuted")
-                .withArgs(user.address, await mockTokenA.getAddress(), await mockTokenB.getAddress(), amountIn, expectedOut, "DEX2", fee);
+                .withArgs(
+                    user.address,
+                    await mockTokenA.getAddress(),
+                    await mockTokenB.getAddress(),
+                    amountIn,
+                    expectedOut,
+                    "DEX2",
+                    fee,
+                    0,
+                    ethers.ZeroAddress
+                );
         });
 
         it("Should revert if slippage is too high", async function () {
@@ -201,7 +221,75 @@ describe("DexRouter", function () {
                 )
             ).to.be.revertedWith("MockDexAdapter: Insufficient output");
         });
+    });
 
+    describe("Partner Fee Swaps", function () {
+        const amountIn = ethers.parseEther("100");
+        const partnerFeeBps = 25; // 0.25%
+
+        beforeEach(async function () {
+            await dexRouter.registerAdapter("DEX1", await adapter1.getAddress());
+            await partnerRegistry.registerPartner("test-partner", otherAccount.address);
+        });
+
+        it("Should swap with partner fees", async function () {
+            await mockTokenA.connect(user).approve(await dexRouter.getAddress(), amountIn);
+
+            const tx = await dexRouter.connect(user).swapOnDexWithPartner(
+                "DEX1",
+                await mockTokenA.getAddress(),
+                await mockTokenB.getAddress(),
+                amountIn,
+                0,
+                user.address,
+                "test-partner",
+                partnerFeeBps
+            );
+
+            const protocolFee = (amountIn * BigInt(PROTOCOL_FEE_BPS)) / BigInt(BPS_DENOMINATOR);
+            const partnerFee = (amountIn * BigInt(partnerFeeBps)) / BigInt(BPS_DENOMINATOR);
+            const amountAfterFees = amountIn - protocolFee - partnerFee;
+            const expectedOut = (amountAfterFees * BigInt(await adapter1.rate())) / BigInt(1e18);
+
+            await expect(tx)
+                .to.emit(dexRouter, "SwapExecuted")
+                .withArgs(
+                    user.address,
+                    await mockTokenA.getAddress(),
+                    await mockTokenB.getAddress(),
+                    amountIn,
+                    expectedOut,
+                    "DEX1",
+                    protocolFee,
+                    partnerFee,
+                    otherAccount.address
+                );
+
+            // Partner should be able to withdraw accumulated fees
+            expect(await dexRouter.getPartnerAccumulatedFees(otherAccount.address, await mockTokenA.getAddress())).to.equal(partnerFee);
+        });
+
+        it("Should allow partner to withdraw accumulated fees", async function () {
+            await mockTokenA.connect(user).approve(await dexRouter.getAddress(), amountIn);
+            await dexRouter.connect(user).swapOnDexWithPartner(
+                "DEX1",
+                await mockTokenA.getAddress(),
+                await mockTokenB.getAddress(),
+                amountIn,
+                0,
+                user.address,
+                "test-partner",
+                partnerFeeBps
+            );
+
+            const partnerFee = (amountIn * BigInt(partnerFeeBps)) / BigInt(BPS_DENOMINATOR);
+            const initialBalance = await mockTokenA.balanceOf(otherAccount.address);
+
+            await dexRouter.connect(otherAccount).withdrawPartnerFees(await mockTokenA.getAddress(), partnerFee);
+
+            expect(await mockTokenA.balanceOf(otherAccount.address)).to.equal(initialBalance + partnerFee);
+            expect(await dexRouter.getPartnerAccumulatedFees(otherAccount.address, await mockTokenA.getAddress())).to.equal(0);
+        });
     });
 
     describe("Quote Functions", function () {
@@ -222,8 +310,12 @@ describe("DexRouter", function () {
             await adapter2.setRate(ethers.parseEther("1.1")); // 10% better
 
             const result = await dexRouter.findBestRoute(await mockTokenA.getAddress(), await mockTokenB.getAddress(), amountIn);
-            expect(result.bestDex).to.equal("DEX2");
-            expect(result.bestAmountOut).to.equal((amountIn * BigInt(11)) / BigInt(10));
+            expect(result[0]).to.equal("DEX2");
+            expect(result[1]).to.equal((amountIn * BigInt(11)) / BigInt(10));
         });
     });
+
+    // Note: Native AVAX swap tests are omitted from the local Hardhat suite
+    // because the DexRouter uses the hardcoded mainnet WAVAX address (0xB31f66AA3C1e785363F0875A1B74E27b85FD66c7).
+    // These flows are validated via integration tests on Fuji and mainnet instead.
 });

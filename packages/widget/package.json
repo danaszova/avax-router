@@ -1,6 +1,6 @@
 {
   "name": "@snowmonster_defi/widget",
-  "version": "1.0.4",
+  "version": "1.0.7",
   "description": "Embeddable DEX aggregator widget for Avalanche — earn 0.25% on every swap with partner fee sharing",
   "main": "dist/index.cjs.js",
   "module": "dist/index.es.js",
@@ -13,7 +13,9 @@
     "build": "tsc && vite build --mode widget",
     "build:widget": "vite build --mode widget",
     "preview": "vite preview",
-    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
+    "test": "vitest run",
+    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
+    "prepublishOnly": "npm run build"
   },
   "peerDependencies": {
     "react": "^18.2.0",
@@ -28,6 +30,9 @@
     "zustand": "^4.4.7"
   },
   "devDependencies": {
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^14.3.1",
+    "@testing-library/dom": "^9.3.4",
     "@types/minimatch": "^6.0.0",
     "@types/node": "^25.3.0",
     "@types/react": "^18.2.43",
@@ -39,11 +44,13 @@
     "eslint": "^8.55.0",
     "eslint-plugin-react-hooks": "^4.6.0",
     "eslint-plugin-react-refresh": "^0.4.5",
+    "jsdom": "^29.0.2",
     "postcss": "^8.4.32",
     "tailwindcss": "^3.4.0",
     "typescript": "^5.2.2",
     "vite": "^5.0.8",
-    "vite-plugin-dts": "^3.7.0"
+    "vite-plugin-dts": "^3.7.0",
+    "vitest": "^4.1.4"
   },
   "keywords": [
     "avalanche",

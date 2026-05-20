@@ -99,7 +99,7 @@ More DEX integrations coming soon.
 
 | Contract | Address |
 |----------|---------|
-| DexRouter | `0x81308B8e4C72E5aA042ADA30f9b29729c5a43098` |
+| DexRouter | `0x1006f30ABcCf3466B95F4F00F70EdDa2fdD9d30e` |
 | PartnerRegistry | `0xBF1f8E2872E82555e1Ce85b31077e2903368d943` |
 | TraderJoe V1 Adapter | `0x108831f20954211336704eaE0483e887a7bfd3A1` |
 

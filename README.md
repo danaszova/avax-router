@@ -301,6 +301,7 @@ GET /health
 | DexRouter | `0x81308B8e4C72E5aA042ADA30f9b29729c5a43098` |
 | PartnerRegistry | `0xBF1f8E2872E82555e1Ce85b31077e2903368d943` |
 | TraderJoe V1 Adapter | `0x108831f20954211336704eaE0483e887a7bfd3A1` |
+| Pangolin V2 Adapter | `0xc9F25F209c038312218827B4297A956Cfb9cE0b4` |
 
 ### Fuji Testnet (Chain ID: 43113)
 
@@ -311,6 +312,13 @@ GET /health
 | TraderJoe V1 Adapter | `0x62d133b127786c4D2D9e7D64dDdD4Cac7685eA8c` |
 
 > 📖 **Want to deploy your own contracts?** See [docs/CONTRACT_DEPLOYMENT.md](docs/CONTRACT_DEPLOYMENT.md) for the full guide.
+
+### Known Limitations
+
+- **No limit orders** — market swaps only
+- **No MEV protection** — trades execute at market price
+- **Partner IDs must be registered on-chain** — contact us to register your `partnerId` in the `PartnerRegistry`
+- **Contracts are unaudited** — use at your own risk
 
 ---
 

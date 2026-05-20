@@ -6,6 +6,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
+import { ethers } from 'ethers';
 
 // ============== CONSTANTS ==============
 
@@ -59,7 +60,7 @@ const TOKEN_DECIMALS: Record<string, number> = {
 
 const TJ_V1_ROUTER = '0x60aE616a2155Ee3d9A68541Ba4544862310933d4';
 const PANGOLIN_ROUTER = '0xE54Ca86531e17Ef3616d11Ca5b4d259Fa0d24756';
-const DEX_ROUTER_ADDRESS = '0x81308B8e4C72E5aA042ADA30f9b29729c5a43098';
+const DEX_ROUTER_ADDRESS = '0x1006f30ABcCf3466B95F4F00F70EdDa2fdD9d30e';
 
 const RPC_URLS = [
   'https://api.avax.network/ext/bc/C/rpc',
@@ -503,25 +504,72 @@ app.get('/quote/compare', async (c) => {
 app.post('/swap/prepare', async (c) => {
   try {
     const body = await c.req.json();
-    const { tokenIn, tokenOut, amountIn, slippagePercent = 0.5 } = body;
+    const { tokenIn, tokenOut, amountIn, slippagePercent = 0.5, recipient, partnerId, partnerFeeBps = 0 } = body;
 
     if (!tokenIn || !tokenOut || !amountIn) {
-      return c.json({ error: 'Missing required parameters' }, 400);
+      return c.json({ error: 'Missing required parameters: tokenIn, tokenOut, amountIn' }, 400);
+    }
+    if (!recipient) {
+      return c.json({ error: 'Missing required parameter: recipient' }, 400);
     }
 
     const tokenInAddress = resolveToken(tokenIn);
     const tokenOutAddress = resolveToken(tokenOut);
     const inDecimals = getTokenDecimals(tokenInAddress);
-    
+
     const amountInWei = parseAmount(amountIn as string, inDecimals);
-    
+
     const quote = await getMultiHopBestQuote(tokenInAddress, tokenOutAddress, amountInWei);
     const minAmountOut = (BigInt(quote.bestAmount) * BigInt(10000 - Math.floor(slippagePercent * 100))) / 10000n;
 
+    const iface = new ethers.Interface([
+      'function swapBestRouteWithPartner(address tokenIn, address tokenOut, uint256 amountIn, uint256 minAmountOut, address recipient, string partnerId, uint256 partnerFeeBps) returns (uint256)',
+      'function swapAVAXForTokensWithPartner(address tokenOut, uint256 minAmountOut, address recipient, string partnerId, uint256 partnerFeeBps) payable returns (uint256)',
+      'function swapTokensForAVAXWithPartner(address tokenIn, uint256 amountIn, uint256 minAmountOut, address recipient, string partnerId, uint256 partnerFeeBps) returns (uint256)',
+    ]);
+
+    const isTokenInNative = tokenInAddress.toLowerCase() === TOKENS.AVAX.toLowerCase();
+    const isTokenOutNative = tokenOutAddress.toLowerCase() === TOKENS.AVAX.toLowerCase();
+
+    let data: string;
+    let value: string;
+
+    if (isTokenInNative) {
+      data = iface.encodeFunctionData('swapAVAXForTokensWithPartner', [
+        tokenOutAddress,
+        minAmountOut.toString(),
+        recipient,
+        partnerId || '',
+        partnerFeeBps,
+      ]);
+      value = amountInWei.toString();
+    } else if (isTokenOutNative) {
+      data = iface.encodeFunctionData('swapTokensForAVAXWithPartner', [
+        tokenInAddress,
+        amountInWei.toString(),
+        minAmountOut.toString(),
+        recipient,
+        partnerId || '',
+        partnerFeeBps,
+      ]);
+      value = '0';
+    } else {
+      data = iface.encodeFunctionData('swapBestRouteWithPartner', [
+        tokenInAddress,
+        tokenOutAddress,
+        amountInWei.toString(),
+        minAmountOut.toString(),
+        recipient,
+        partnerId || '',
+        partnerFeeBps,
+      ]);
+      value = '0';
+    }
+
     return c.json({
       to: DEX_ROUTER_ADDRESS,
-      data: '0x',
-      value: tokenInAddress.toLowerCase() === TOKENS.AVAX ? amountInWei.toString() : '0',
+      data,
+      value,
       gasLimit: quote.bestPath.length === 2 ? '120000' : '180000',
       quote: {
         amountOut: quote.bestAmount.toString(),

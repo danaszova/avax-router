@@ -1,18 +1,19 @@
 #!/bin/bash
 
-# API Test Suite for Avalanche DEX Router
+# API Test Suite for Avalanche DEX Router (Cloudflare Workers)
 # Run with: ./test/api-test.sh
+# Make sure the worker is running: cd packages/api-worker && npm run dev
 
 set -e
 
-API_URL="http://localhost:3000/api/v1"
+API_URL="http://localhost:8787"
 GREEN='\033[0;32m'
 RED='\033[0;31m'
 YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
 
-# Test tokens (Fuji testnet) - Using lowercase to avoid checksum issues
-WAVAX="0xb31f66aa3c0e6c59128b16a7e6757b4a7d5b2d6c"
+# Test tokens (Avalanche mainnet)
+AVAX="0xb31f66aa3c1e785363f0875a1b74e27b85fd66c7"
 USDC="0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e"
 USDT="0x9702230a8ea53601f5cd2dc00fdbc13d4df4a8c7"
 
@@ -25,7 +26,7 @@ echo ""
 echo "Checking API health..."
 if ! curl -s "${API_URL}/health" > /dev/null; then
     echo -e "${RED}❌ API is not running on ${API_URL}${NC}"
-    echo "Start the API with: cd packages/api && yarn dev"
+    echo "Start the worker with: cd packages/api-worker && npm run dev"
     exit 1
 fi
 echo -e "${GREEN}✓ API is running${NC}"
@@ -42,31 +43,45 @@ else
 fi
 echo ""
 
-# Test 2: Ready endpoint
-echo "Test 2: Readiness Check"
-response=$(curl -s "${API_URL}/ready")
-if echo "$response" | grep -q '"ready":'; then
-    echo -e "${GREEN}✓ Readiness check passed${NC}"
+# Test 2: Root endpoint
+echo "Test 2: API Info"
+response=$(curl -s "${API_URL}/")
+if echo "$response" | grep -q '"name":"Avalanche DEX Router API"'; then
+    echo -e "${GREEN}✓ API info returned${NC}"
 else
-    echo -e "${RED}✗ Readiness check failed${NC}"
+    echo -e "${RED}✗ API info failed${NC}"
+    echo "$response"
 fi
 echo ""
 
 # Test 3: List DEXes
 echo "Test 3: List Supported DEXes"
 response=$(curl -s "${API_URL}/dexes")
-if echo "$response" | grep -q '"name":"TraderJoeV2"'; then
+if echo "$response" | grep -q '"name":"TraderJoeV1"'; then
     echo -e "${GREEN}✓ DEX list returned${NC}"
     echo "$response" | grep -o '"name":"[^"]*"' | head -2
 else
     echo -e "${RED}✗ DEX list failed${NC}"
+    echo "$response"
 fi
 echo ""
 
-# Test 4: Basic quote (TraderJoe)
-echo "Test 4: Basic Quote (TraderJoe)"
+# Test 4: List tokens
+echo "Test 4: List Supported Tokens"
+response=$(curl -s "${API_URL}/tokens")
+if echo "$response" | grep -q '"symbol":"AVAX"'; then
+    count=$(echo "$response" | grep -o '"symbol"' | wc -l | tr -d ' ')
+    echo -e "${GREEN}✓ Token list returned (${count} tokens)${NC}"
+else
+    echo -e "${RED}✗ Token list failed${NC}"
+    echo "$response"
+fi
+echo ""
+
+# Test 5: Basic quote (TraderJoeV1)
+echo "Test 5: Basic Quote (TraderJoeV1)"
 echo "Requesting quote for 1 AVAX -> USDC..."
-response=$(curl -s "${API_URL}/quote?dex=TraderJoeV2&tokenIn=${WAVAX}&tokenOut=${USDC}&amountIn=1000000000000000000")
+response=$(curl -s "${API_URL}/quote?dex=TraderJoeV1&tokenIn=AVAX&tokenOut=USDC&amountIn=1.0")
 if echo "$response" | grep -q '"amountOut":"'; then
     amount_out=$(echo "$response" | grep -o '"amountOut":"[^"]*"' | cut -d'"' -f4)
     echo -e "${GREEN}✓ Quote received: ${amount_out} USDC${NC}"
@@ -76,10 +91,10 @@ else
 fi
 echo ""
 
-# Test 5: Best route
-echo "Test 5: Best Route (across all DEXes)"
+# Test 6: Best route
+echo "Test 6: Best Route (across all DEXes)"
 echo "Finding best route for 1 AVAX -> USDC..."
-response=$(curl -s "${API_URL}/quote/best?tokenIn=${WAVAX}&tokenOut=${USDC}&amountIn=1000000000000000000")
+response=$(curl -s "${API_URL}/quote/best?tokenIn=AVAX&tokenOut=USDC&amountIn=1.0")
 if echo "$response" | grep -q '"bestDex":"'; then
     best_dex=$(echo "$response" | grep -o '"bestDex":"[^"]*"' | cut -d'"' -f4)
     amount_out=$(echo "$response" | grep -o '"amountOut":"[^"]*"' | head -1 | cut -d'"' -f4)
@@ -91,53 +106,42 @@ else
 fi
 echo ""
 
-# Test 6: Compare routes
-echo "Test 6: Compare All Routes"
-response=$(curl -s "${API_URL}/quote/compare?tokenIn=${WAVAX}&tokenOut=${USDC}&amountIn=1000000000000000000")
+# Test 7: Compare routes
+echo "Test 7: Compare All Routes"
+response=$(curl -s "${API_URL}/quote/compare?tokenIn=AVAX&tokenOut=USDC&amountIn=1.0")
 if echo "$response" | grep -q '"spread":'; then
     spread=$(echo "$response" | grep -o '"spread":[0-9.]*' | cut -d':' -f2)
     echo -e "${GREEN}✓ Route comparison completed${NC}"
     echo -e "${GREEN}  Price spread: ${spread}%${NC}"
 else
     echo -e "${RED}✗ Compare failed${NC}"
-fi
-echo ""
-
-# Test 7: Advanced routing
-echo "Test 7: Advanced Routing (with split optimization)"
-echo "This may take 5-10 seconds..."
-response=$(curl -s "${API_URL}/quote/advanced?tokenIn=${WAVAX}&tokenOut=${USDC}&amountIn=1000000000000000000")
-if echo "$response" | grep -q '"strategy":"'; then
-    strategy=$(echo "$response" | grep -o '"strategy":"[^"]*"' | cut -d'"' -f4)
-    savings=$(echo "$response" | grep -o '"savingsVsBestSingle":"[^"]*"' | cut -d'"' -f4)
-    echo -e "${GREEN}✓ Advanced routing completed${NC}"
-    echo -e "${GREEN}  Strategy: ${strategy}${NC}"
-    echo -e "${GREEN}  Savings: ${savings}${NC}"
-else
-    echo -e "${RED}✗ Advanced routing failed${NC}"
     echo "$response"
 fi
 echo ""
 
-# Test 8: Multi-hop routing (exotic pair)
-echo "Test 8: Multi-hop Routing (WBTC -> USDT via intermediates)"
-# Note: This tests routing through WAVAX, USDC, etc.
-response=$(curl -s "${API_URL}/quote/advanced?tokenIn=${WAVAX}&tokenOut=${USDT}&amountIn=1000000000000000000&maxHops=2")
-if echo "$response" | grep -q '"routes":'; then
-    route_count=$(echo "$response" | grep -o '"path":\[([^]]*)\]' | wc -l)
-    echo -e "${GREEN}✓ Multi-hop routing found ${route_count} route(s)${NC}"
+# Test 8: Swap prepare
+echo "Test 8: Swap Preparation"
+response=$(curl -s -X POST "${API_URL}/swap/prepare" \
+  -H "Content-Type: application/json" \
+  -d "{\"tokenIn\":\"AVAX\",\"tokenOut\":\"USDC\",\"amountIn\":\"1.0\",\"slippagePercent\":0.5,\"recipient\":\"0xB615Cd848630BaCdBb9051f975b8e1450CF58E0B\"}")
+if echo "$response" | grep -q '"data":"0x[a-f0-9]'; then
+    data_prefix=$(echo "$response" | grep -o '"data":"0x[a-f0-9]\{8\}' | cut -d'"' -f4)
+    echo -e "${GREEN}✓ Swap preparation returned valid calldata${NC}"
+    echo -e "${GREEN}  Data prefix: ${data_prefix}${NC}"
 else
-    echo -e "${YELLOW}⚠ No multi-hop route found (may need liquidity)${NC}"
+    echo -e "${RED}✗ Swap preparation failed${NC}"
+    echo "$response"
 fi
 echo ""
 
 # Test 9: Error handling - missing parameters
 echo "Test 9: Error Handling (missing parameters)"
 response=$(curl -s "${API_URL}/quote")
-if echo "$response" | grep -q '"error":"Missing required parameters"'; then
+if echo "$response" | grep -q '"error"'; then
     echo -e "${GREEN}✓ Error handling works correctly${NC}"
 else
     echo -e "${RED}✗ Error handling failed${NC}"
+    echo "$response"
 fi
 echo ""
 
@@ -145,24 +149,14 @@ echo ""
 echo "Test 10: Performance Check"
 echo "Testing response time for best route..."
 start_time=$(date +%s%N)
-response=$(curl -s "${API_URL}/quote/best?tokenIn=${WAVAX}&tokenOut=${USDC}&amountIn=1000000000000000000")
+response=$(curl -s "${API_URL}/quote/best?tokenIn=AVAX&tokenOut=USDC&amountIn=1.0")
 end_time=$(date +%s%N)
 duration=$(( (end_time - start_time) / 1000000 )) # Convert to milliseconds
 
-if [ $duration -lt 5000 ]; then
+if [ "$duration" -lt 5000 ]; then
     echo -e "${GREEN}✓ Response time: ${duration}ms (under 5s limit)${NC}"
 else
     echo -e "${YELLOW}⚠ Response time: ${duration}ms (over 5s limit)${NC}"
-fi
-echo ""
-
-# Test 11: Advanced routing without split
-echo "Test 11: Single Route Only (no split)"
-response=$(curl -s "${API_URL}/quote/advanced?tokenIn=${WAVAX}&tokenOut=${USDC}&amountIn=1000000000000000000&allowSplit=false")
-if echo "$response" | grep -q '"strategy":"single"'; then
-    echo -e "${GREEN}✓ Single route optimization works${NC}"
-else
-    echo -e "${RED}✗ Single route test failed${NC}"
 fi
 echo ""
 
@@ -172,6 +166,5 @@ echo "=========================================="
 echo ""
 echo "Summary:"
 echo "  - Run tests against: ${API_URL}"
-echo "  - Network: Avalanche Fuji Testnet"
+echo "  - Network: Avalanche Mainnet"
 echo ""
-echo "To run tests against mainnet, update API_URL and token addresses"

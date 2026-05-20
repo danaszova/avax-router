@@ -3,14 +3,12 @@
  */
 
 export interface AvaxRouterConfig {
-  /** API base URL (default: https://api.avaxrouter.com) */
+  /** API base URL (default: https://avax-router-api.avaxrouter.workers.dev) */
   apiUrl?: string;
-  /** Partner ID for fee sharing */
+  /** Partner ID for fee sharing (configured on-chain in PartnerRegistry) */
   partnerId?: string;
   /** Partner fee in basis points (max 50 = 0.50%) */
   partnerFeeBps?: number;
-  /** Partner address to receive fees */
-  partnerAddress?: string;
 }
 
 export interface TokenInfo {
@@ -108,7 +106,7 @@ export interface SwapStatus {
 // Tested April 2026: 259/380 pairs have liquidity across Pangolin V2 + TraderJoe V1
 export const AVALANCHE_TOKENS = {
   // Tier 1: Highest liquidity
-  AVAX: '0x0000000000000000000000000000000000000000',
+  AVAX: '0xb31f66aa3c1e785363f0875a1b74e27b85fd66c7',
   WAVAX: '0xb31f66aa3c1e785363f0875a1b74e27b85fd66c7',
   USDC: '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e',
   USDT: '0x9702230a8ea53601f5cd2dc00fdbc13d4df4a8c7',
@@ -131,7 +129,7 @@ export const AVALANCHE_TOKENS = {
 } as const;
 
 // DexRouter contract address on Avalanche
-export const DEX_ROUTER_ADDRESS = '0x81308B8e4C72E5aA042ADA30f9b29729c5a43098' as `0x${string}`;
+export const DEX_ROUTER_ADDRESS = '0x1006f30ABcCf3466B95F4F00F70EdDa2fdD9d30e' as `0x${string}`;
 
 // API endpoints
 export const API_ENDPOINTS = {

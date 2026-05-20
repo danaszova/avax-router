@@ -1,0 +1,14 @@
+{
+  "name": "sdk-vanilla-example",
+  "version": "1.0.0",
+  "description": "Standalone example of using @danaszova/avax-router-sdk without the widget",
+  "type": "module",
+  "scripts": {
+    "quote": "node index.js quote",
+    "swap": "node index.js swap"
+  },
+  "dependencies": {
+    "@danaszova/avax-router-sdk": "^1.0.5",
+    "ethers": "^6.9.0"
+  }
+}

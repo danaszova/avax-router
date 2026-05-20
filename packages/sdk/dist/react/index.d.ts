@@ -2,14 +2,12 @@
  * AVAX Router SDK Types
  */
 interface AvaxRouterConfig {
-    /** API base URL (default: https://api.avaxrouter.com) */
+    /** API base URL (default: https://avax-router-api.avaxrouter.workers.dev) */
     apiUrl?: string;
-    /** Partner ID for fee sharing */
+    /** Partner ID for fee sharing (configured on-chain in PartnerRegistry) */
     partnerId?: string;
     /** Partner fee in basis points (max 50 = 0.50%) */
     partnerFeeBps?: number;
-    /** Partner address to receive fees */
-    partnerAddress?: string;
 }
 interface QuoteParams {
     /** Input token address or symbol */
