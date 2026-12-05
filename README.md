@@ -1,3 +1,7 @@
+> **Status: archived (2026).** AVAX Router was this lab's DEX aggregation engine for Avalanche — quotes, splits, and execution across decentralized exchanges, with a published swap widget and SDK. It is the groundwork that led to [SpreadRadar](https://spreadradar.ailabs.it.com), our live cross-venue scanner for prediction markets. Kept public for reference; not actively maintained.
+
+---
+
 # 🚀 AVAX Router — Avalanche DEX Aggregator
 
 <div align="center">
