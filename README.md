@@ -1,4 +1,14 @@
-> **Status: archived (2026).** AVAX Router was this lab's DEX aggregation engine for Avalanche — quotes, splits, and execution across decentralized exchanges, with a published swap widget and SDK. It is the groundwork that led to [SpreadRadar](https://spreadradar.ailabs.it.com), our live cross-venue scanner for prediction markets. Kept public for reference; not actively maintained.
+<div align="center">
+
+[![Status: Archived](https://img.shields.io/badge/Status-Archived%20(2026)-8b94a7.svg?style=flat-square)](#)
+[![Successor: SpreadRadar](https://img.shields.io/badge/Successor-SpreadRadar-e84142.svg?style=flat-square)](https://github.com/danaszova/spreadradar)
+
+**AVAX Router** was this lab's DEX aggregation engine for Avalanche — quotes, splits, and execution
+across decentralized exchanges, with a published swap widget and SDK. It is the groundwork that led to
+**[SpreadRadar](https://spreadradar.ailabs.it.com)**, our live cross-venue scanner for prediction markets.
+Kept public for reference; not actively maintained.
+
+</div>
 
 ---
 
@@ -88,7 +98,7 @@ That's it. You now have a fully functional swap widget with wallet connection, 1
 
 ### Widget Screenshots
 
-> 📸 **Screenshots coming soon!** Run the [live demo](https://avax-router-demo-qjh7of78d-dana-szovas-projects.vercel.app/) to see the widget in action.
+> 📸 See the [live demo](https://avax-router-demo-qjh7of78d-dana-szovas-projects.vercel.app/) to watch the widget in action.
 
 <!-- Uncomment when screenshots are ready:
 <div align="center">
@@ -415,7 +425,8 @@ MIT License — see [LICENSE](LICENSE) for details.
 
 <div align="center">
 
-**Built with ❤️ for the Avalanche ecosystem by [SnowMonster DeFi](https://github.com/danaszova)**
+**Built with ❤️ for the Avalanche ecosystem** · now part of [ailabs](https://ailabs.it.com) —
+the live successor is [SpreadRadar](https://github.com/danaszova/spreadradar)
 
 [🌐 Live Demo](https://avax-router-demo-qjh7of78d-dana-szovas-projects.vercel.app/) · [📦 npm Widget](https://www.npmjs.com/package/@snowmonster_defi/widget) · [📦 npm SDK](https://www.npmjs.com/package/@danaszova/avax-router-sdk) · [🐙 GitHub](https://github.com/danaszova/avax-router)
 
